@@ -208,9 +208,12 @@ try:
         # --- Feed --------------------------------------------------------
         check("the feed badge counts unscreened candidates", page.locator("[data-testid=feed-badge]").inner_text() == "2")
         page.click("nav >> text=Feed")
-        page.wait_for_selector("text=The Age of Innocence")
+        # The desk's "candidates to screen" card names The Age of Innocence too, and the view
+        # switches on hashchange, after the click returns: wait for the title on a feed card.
+        page.wait_for_selector("[data-testid=candidate] >> text=The Age of Innocence")
         cards = page.locator("[data-testid=candidate]")
-        check("every candidate is listed", cards.count() == 4)
+        listed = cards.count()
+        check("every candidate is listed", listed == 4, f"{listed} cards")
         moby = cards.filter(has_text="Moby-Dick")
         check("a candidate passed before shows as passed, with no buttons", "Passed on 11 Jun" in moby.inner_text() and moby.locator("button").count() == 0)
         check("held candidates are grouped", page.locator(".section:has(h2:has-text('Held')) ~ [data-testid=candidate]").filter(has_text="Hunger").count() == 1)
