@@ -4,3 +4,9 @@ dev-dist/
 *.local
 .DS_Store
 __pycache__/
+
+# Repowise: the local index (it holds git authors); decisions.yaml is the one shared file
+/.repowise/*
+!/.repowise/decisions.yaml
+# Test coverage reports (repowise coverage add stores them in the index)
+coverage/
