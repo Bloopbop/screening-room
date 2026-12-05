@@ -14,7 +14,7 @@ python3 tests/e2e/companion.py /tmp/shots /tmp/dist    # optional: where to put 
 
 Run it from the repository root. It builds the app with the `/screening-room/`
 base, serves it with `vite preview` on port 4201, and prints one PASS or FAIL
-line per check (55 in all). It exits non-zero if any check fails. It uses
+line per check (66 in all). It exits non-zero if any check fails. It uses
 Google Chrome at `CHROME_PATH`, or `/usr/bin/google-chrome`, or else
 Playwright's own Chromium (`python3 -m playwright install chromium`).
 
@@ -23,7 +23,8 @@ It covers:
 - reading the vault (never `raw/`)
 - every kind of note, and taking notes back
 - the curator filing notes
-- scanning and lookups
+- scanning and lookups, including a barcode that isn't an ISBN and a reader that fails on every frame
+- the book page's way back, the shelf tabs on a 360-pixel screen, and the feed once everything is screened
 - working with GitHub out of reach, and going offline
 - the device check
 - *Forget this vault* leaving other apps' storage on the same site alone

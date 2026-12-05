@@ -117,10 +117,12 @@ PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4
 
 FAKE_SCANNER = """
 window.__barcode = null;
+window.__barcodeFail = null;
 window.BarcodeDetector = class {
   constructor(options) { this.formats = options && options.formats; }
   static async getSupportedFormats() { return ['ean_13', 'qr_code']; }
   async detect() {
+    if (window.__barcodeFail) throw new DOMException(window.__barcodeFail, 'NotSupportedError');
     const code = window.__barcode; window.__barcode = null;
     return code ? [{ rawValue: code, format: 'ean_13' }] : [];
   }
@@ -204,6 +206,16 @@ try:
         check("the desk points to the feed", "2 candidates to screen" in desk)
         check("Ready now lists the curator's picks, without books already read", "Pale Fire" in desk and "Cranford" in desk)
         page.screenshot(path=str(SHOTS / "1-desk.png"), full_page=True)
+        cranford = page.locator("main [data-testid=on-hand]").filter(has_text="Cranford")
+        check("Ready now on the desk can be started or wanted", cranford.locator("button:text-is('Start')").count() == 1 and cranford.locator("button:text-is('Want')").count() == 1)
+
+        # --- A book page, and back -------------------------------------------
+        page.click("[data-testid=book-row] h3 a:has-text('Bleak House')")
+        page.wait_for_selector("article.book")
+        check("a book page opened from the desk keeps Desk lit in the bar", page.locator("nav.bar a[aria-current=page]").inner_text().strip() == "Desk")
+        page.click("button.back")
+        page.wait_for_selector("h2:has-text('On the desk')")
+        check("Back on a book page returns to the desk", page.evaluate("location.hash") == "#/desk")
 
         # --- Feed --------------------------------------------------------
         check("the feed badge counts unscreened candidates", page.locator("[data-testid=feed-badge]").inner_text() == "2")
@@ -217,6 +229,7 @@ try:
         moby = cards.filter(has_text="Moby-Dick")
         check("a candidate passed before shows as passed, with no buttons", "Passed on 11 Jun" in moby.inner_text() and moby.locator("button").count() == 0)
         check("held candidates are grouped", page.locator(".section:has(h2:has-text('Held')) ~ [data-testid=candidate]").filter(has_text="Hunger").count() == 1)
+        check("a candidate passed before is listed under Already screened", page.locator(".section:has(h2:has-text('Already screened')) ~ [data-testid=candidate]").filter(has_text="Moby-Dick").count() == 1)
         time.sleep(1.5)
         page.screenshot(path=str(SHOTS / "2-feed.png"), full_page=True)
 
@@ -269,6 +282,10 @@ try:
         page.wait_for_selector("text=The Waves")
         rows = page.locator("[data-testid=book-row]")
         check("To read lists the list, newest first", rows.nth(0).inner_text().startswith("North and South") and "The Waves" in rows.nth(1).inner_text())
+        page.set_viewport_size({"width": 360, "height": 780})
+        boxes = [page.locator(f".tabs a[href$='/{t}']").bounding_box() for t in ["to-read", "read", "on-hand", "passed"]]
+        check("all four shelf tabs fit a 360-pixel screen", all(b and b["x"] >= 0 and b["x"] + b["width"] <= 360 and b["height"] >= 48 for b in boxes), str(boxes))
+        page.set_viewport_size({"width": 390, "height": 844})
         rows.filter(has_text="The Waves").locator("button:has-text('Start')").click()
         page.fill("dialog textarea", "Opening the first soliloquies.")
         page.screenshot(path=str(SHOTS / "4-start.png"))
@@ -292,6 +309,9 @@ try:
         page.wait_for_selector(".tabs a[href$='/passed'][aria-current='page']")  # the tab switches on hashchange, after the click returns
         passed = page.locator(".passed").count()
         check("Passed lists dismissed.csv", passed == 3, f"{passed} rows")
+        passed_rows = page.locator(".passed").all_inner_texts()
+        check("Passed names books the vault lists elsewhere, and reads the rest from the slug",
+              any("Moby-Dick" in r and "Herman Melville" in r for r in passed_rows) and any("Ulysses James Joyce" in r for r in passed_rows), str(passed_rows))
 
         # --- Finish the book in progress -----------------------------------
         page.click("nav >> text=Desk")
@@ -344,12 +364,20 @@ try:
         page.click("nav >> text=Shelf"); page.click(".tabs a[href$='/read']")
         check("the finished book is on the read shelf with its rating", "8.5/10" in page.locator("[data-testid=book-row]").filter(has_text="Bleak House").inner_text())
 
+        page.click("nav >> text=Feed")
+        page.wait_for_selector("[data-testid=all-screened]")
+        check("with nothing left to screen, the feed says so", "Nothing new to screen" in page.locator("main").inner_text())
+
         # --- Find: scan and look up ----------------------------------------
         page.click("nav >> text=Find")
         page.click("button:has-text('Scan a barcode')")
         page.wait_for_selector("video")
         page.wait_for_function("() => document.querySelector('video').readyState >= 2", timeout=10000)
         check("the camera opens", page.locator(".camera.on").count() == 1)
+        check("the camera says it's looking", "Looking for a barcode" in page.locator("[data-testid=scan-status]").inner_text())
+        page.evaluate("window.__barcode = '4006381333931'")
+        page.wait_for_selector("[data-testid=scan-status] >> text=isn't a book's ISBN")
+        check("a barcode that isn't an ISBN is explained", page.locator(".camera.on").count() == 1)
         page.evaluate(f"window.__barcode = '{MIDDLEMARCH}'")
         page.wait_for_selector("[data-testid=found]")
         found = page.locator("[data-testid=found]").inner_text()
@@ -384,6 +412,13 @@ try:
         page.click("button:has-text('Scan a barcode')")
         page.wait_for_selector("[data-testid=found]")
         check("a book with a note waiting shows it after a scan", page.locator("[data-testid=found] >> text=Take back").count() == 1)
+        page.evaluate("window.__barcodeFail = 'Barcode detection is unavailable.'")
+        page.click("button:has-text('Scan a barcode')")
+        page.wait_for_selector("[data-testid=scan-status] >> text=isn't working on this phone", timeout=10000)
+        check("a reader that fails on every frame says so, with its error", "Barcode detection is unavailable" in page.locator("[data-testid=scan-status]").inner_text())
+        page.evaluate("window.__barcodeFail = null")
+        page.click("button:has-text('Stop camera')")
+        check("Stop camera closes it", page.locator(".camera.on").count() == 0 and page.evaluate("() => document.querySelector('video').srcObject === null"))
 
         # --- Offline ----------------------------------------------------------
         page.click("nav >> text=Shelf"); page.click(".tabs a[href$='/on-hand']")
