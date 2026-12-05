@@ -97,8 +97,9 @@
       <p class="small muted">
         Use a fine-grained token limited to the vault repository, with Contents: Read and write. It stays on this phone, and is only
         ever sent to GitHub.
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Make one on GitHub</a>
       </p>
-      {#if formError}<p class="notice">{formError}</p>{/if}
+      {#if formError}<p class="notice" role="alert">{formError}</p>{/if}
       <div class="actions">
         <button class="btn primary" type="submit" disabled={saving}>{saving ? 'Connecting…' : settings ? 'Save' : 'Connect'}</button>
         {#if settings}<button class="btn quiet" type="button" onclick={() => (editing = false)}>Cancel</button>{/if}
@@ -169,7 +170,7 @@
     {#if confirmForget}
       <p class="notice">This deletes the token, the cached vault and any unsent notes from this phone. The vault itself isn't touched.</p>
       <div class="actions">
-        <button class="btn primary" onclick={forget}>Forget it</button>
+        <button class="btn danger" onclick={forget}>Forget it</button>
         <button class="btn quiet" onclick={() => (confirmForget = false)}>Keep</button>
       </div>
     {:else}

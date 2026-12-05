@@ -27,19 +27,33 @@
 </div>
 
 <style>
+  /* Two rows of five: ten in a row is under 30px a button on a phone. */
   .numbers {
     display: grid;
-    grid-template-columns: repeat(10, 1fr);
-    gap: 4px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
   }
   .n {
-    min-height: 40px;
+    position: relative;
+    min-height: 44px;
     padding: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     border: 1px solid var(--line);
     background: var(--card);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+  .n::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+  }
+  .n:active {
+    background-image: linear-gradient(var(--press), var(--press));
+  }
+  .n:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .n[aria-pressed='true'] {
     background: var(--accent);

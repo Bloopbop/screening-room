@@ -3,15 +3,17 @@
   --card: #fbf8f2;
   --sunk: #ebe4d7;
   --ink: #2b2620;
-  --muted: #6f665a;
-  --faint: #9a8f80;
+  --muted: #6a6155;
   --line: #e0d6c5;
+  --field-line: #908574;
   --accent: #534ab7;
   --accent-ink: #ffffff;
   --accent-soft: #e6e3f6;
   --warn: #a5481f;
+  --warn-ink: #ffffff;
   --warn-soft: #f6e2d6;
-  --ok: #1d7d5c;
+  --ok: #1a7354;
+  --press: rgb(0 0 0 / 0.08);
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'Noto Serif', Georgia, serif;
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --radius: 10px;
@@ -26,14 +28,16 @@
     --sunk: #2d2822;
     --ink: #ece5d8;
     --muted: #a99f90;
-    --faint: #7d7366;
     --line: #3a342c;
+    --field-line: #7d7366;
     --accent: #8f87e0;
     --accent-ink: #15131f;
     --accent-soft: #2e2a48;
     --warn: #e9926b;
+    --warn-ink: #15131f;
     --warn-soft: #3b2a20;
     --ok: #5cc49e;
+    --press: rgb(255 255 255 / 0.1);
   }
 }
 
@@ -91,6 +95,7 @@ button {
 }
 
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -107,8 +112,22 @@ button {
   white-space: nowrap;
 }
 
-.btn:active {
-  transform: translateY(1px);
+/* Android asks for 48px touch targets: stretch the tap area past the drawn pill. */
+.btn::after,
+.chip::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
+.btn.small::after {
+  inset: -8px 0;
+}
+
+/* A pressed state on any fill, transparent included, without moving anything. */
+.btn:active:not(:disabled),
+.chip:active:not(:disabled) {
+  background-image: linear-gradient(var(--press), var(--press));
 }
 
 .btn.primary {
@@ -121,6 +140,12 @@ button {
   border-color: transparent;
   background: transparent;
   color: var(--muted);
+}
+
+.btn.danger {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: var(--warn-ink);
 }
 
 .btn.small {
@@ -225,10 +250,16 @@ input[type='password'],
 input:not([type]),
 textarea {
   width: 100%;
+  min-height: 48px;
   padding: 0.65em 0.8em;
   border-radius: 8px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-line);
   background: var(--card);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 input:focus-visible,
@@ -246,16 +277,22 @@ textarea {
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.5rem;
 }
 
 .chip {
-  min-height: 34px;
+  position: relative;
+  min-height: 40px;
   padding: 0.25em 0.8em;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--card);
   font-size: 0.9rem;
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .chip[aria-pressed='true'] {
@@ -271,4 +308,20 @@ textarea {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* Headings that take focus after a page change, for screen readers: no ring for that. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
