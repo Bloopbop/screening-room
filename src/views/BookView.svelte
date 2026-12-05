@@ -2,7 +2,7 @@
   import Cover from '../components/Cover.svelte';
   import WaitingNotes from '../components/WaitingNotes.svelte';
   import { daysSince, plural, ratingText, refOf, shortDate } from '../lib/format';
-  import { href } from '../lib/router.svelte';
+  import { href, router, type Route, type Section } from '../lib/router.svelte';
   import { app } from '../lib/state.svelte';
   import { closing } from '../lib/views';
 
@@ -10,12 +10,23 @@
 
   const book = $derived(app.index?.book(slug));
   const SHELF = { reading: 'Reading now', 'to-read': 'On your list', read: 'Read' } as const;
+  const SECTIONS: Record<Section, string> = { desk: 'Desk', feed: 'Feed', shelf: 'Shelf', scan: 'Find', settings: 'Settings' };
+
+  // Back returns to the page this was opened from; opened from a link, to the book's own shelf.
+  const home = $derived<Route>(
+    book?.shelf === 'reading' ? { name: 'desk' } : { name: 'shelf', tab: book?.shelf === 'read' ? 'read' : 'to-read' },
+  );
+  const backTo = $derived(SECTIONS[router.canGoBack && router.from ? router.from : (home.name as Section)]);
 </script>
 
 {#if !book}
   <p class="empty">That book isn't in the vault any more. The curator may have moved or removed it.</p>
   <p style="text-align: center"><a href={href({ name: 'shelf', tab: 'to-read' })}>Go to the shelf</a></p>
 {:else}
+  <button class="back" onclick={() => router.back(home)}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    {backTo}
+  </button>
   {@const notes = app.waitingFor(refOf(book))}
   {@const days = daysSince(book.dateStarted)}
   <article class="book">
@@ -63,8 +74,37 @@
 {/if}
 
 <style>
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    min-height: 48px;
+    margin: 0.25rem 0 0 -0.6rem;
+    padding: 0 0.75rem 0 0.35rem;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .back:active {
+    background: var(--press);
+  }
+  .back:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .back svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
   .book {
-    padding-top: 1rem;
+    padding-top: 0.25rem;
   }
   .head {
     display: flex;
@@ -101,7 +141,8 @@
   .path {
     margin-top: 1.4rem;
     font-family: ui-monospace, monospace;
-    font-size: 0.72rem;
-    color: var(--faint);
+    font-size: 0.75rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
   }
 </style>
