@@ -39,9 +39,17 @@ export function ratingText(book: Book): string {
   return book.rating == null ? '' : `${book.rating}/10`;
 }
 
+const SMALL_WORDS = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+
+/**
+ * A passed book's slug, for when the vault names it nowhere else: "the-great-gatsby-f-scott-fitzgerald"
+ * as "The Great Gatsby F Scott Fitzgerald". The slug can't say where the title ends and the author begins.
+ */
 export function dismissalTitle(d: Dismissal): string {
-  const text = unslug(d.slug);
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return unslug(d.slug)
+    .split(' ')
+    .map((word, i) => (i > 0 && SMALL_WORDS.has(word) ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+    .join(' ');
 }
 
 export function plural(n: number, one: string, many = `${one}s`): string {

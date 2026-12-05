@@ -1,5 +1,6 @@
 <script lang="ts">
   import BookRow from '../components/BookRow.svelte';
+  import ReadyPick from '../components/ReadyPick.svelte';
   import WaitingNotes from '../components/WaitingNotes.svelte';
   import { dismissalTitle, ratingText, refOf, shortDate } from '../lib/format';
   import { href, SHELF_TABS, type ShelfTab } from '../lib/router.svelte';
@@ -24,7 +25,13 @@
       .sort((a, b) => (b.dateRead || '0').localeCompare(a.dateRead || '0') || a.title.localeCompare(b.title)),
   );
   const catalog = $derived(app.vault?.library.catalog ?? []);
-  const passed = $derived([...(app.vault?.dismissed ?? [])].reverse());
+  // Passed books by name where the vault still lists them elsewhere; dismissed.csv keeps only the slug.
+  const passed = $derived(
+    [...(app.vault?.dismissed ?? [])].reverse().map((d) => {
+      const named = app.index?.named(d.slug);
+      return { ...d, title: named?.title ?? dismissalTitle(d), author: named?.author ?? '' };
+    }),
+  );
   const ready = $derived(readyNow());
 
   const counts = $derived<Record<ShelfTab, number>>({ 'to-read': toRead.length, read: read.length, 'on-hand': catalog.length, passed: passed.length });
@@ -40,7 +47,7 @@
 <div class="section"><h2>The shelf</h2></div>
 <nav class="tabs" aria-label="Shelves">
   {#each SHELF_TABS as t (t)}
-    <a href={href({ name: 'shelf', tab: t })} aria-current={t === tab ? 'page' : undefined}>{LABELS[t]} <span class="count">{counts[t]}</span></a>
+    <a href={href({ name: 'shelf', tab: t })} aria-current={t === tab ? 'page' : undefined}><span>{LABELS[t]}</span> <span class="count">{counts[t]}</span></a>
   {/each}
 </nav>
 
@@ -82,25 +89,7 @@
   {#if ready.length && !q}
     <h3 class="group">Ready now</h3>
     <p class="small muted">The curator's picks from what's on hand.</p>
-    {#each ready as item, i (item.slug + i)}
-      {@const r = { title: item.title, author: item.author, slug: item.slug }}
-      {@const notes = app.waitingFor(r)}
-      <div class="line" data-testid="on-hand">
-        <div><strong>{item.title}</strong>{#if item.author}<span class="muted">{' '}· {item.author}</span>{/if}</div>
-        {#if item.note}<div class="small muted">{item.note}</div>{/if}
-        {#if notes.length}
-          <WaitingNotes {notes} />
-        {:else if item.standing?.kind === 'to-read'}
-          <div class="small standing">{STANDING_LABELS['to-read']}</div>
-          <div class="actions"><button class="btn small primary" onclick={() => (app.ask = { action: 'start', ref: r })}>Start</button></div>
-        {:else}
-          <div class="actions">
-            <button class="btn small primary" onclick={() => (app.ask = { action: 'start', ref: r })}>Start</button>
-            <button class="btn small" onclick={() => (app.ask = { action: 'add', ref: r })}>Want</button>
-          </div>
-        {/if}
-      </div>
-    {/each}
+    {#each ready as item, i (item.slug + i)}<ReadyPick {item} />{/each}
     <h3 class="group">Everything on hand</h3>
   {/if}
   {#each catalog.filter((c) => matches(c.title, c.author, c.genre) && (q || !readyKeys.has(`${titleKey(c.title)}|${authorKey(c.author)}`))) as row, i (row.slug + i)}
@@ -125,10 +114,13 @@
   {/each}
 {:else}
   <p class="small muted">Passed books are never recommended again.</p>
-  {#each passed.filter((d) => matches(d.slug.replace(/-/g, ' '), d.reason)) as d, i (d.slug + i)}
+  {#each passed.filter((d) => matches(d.title, d.author, d.slug.replace(/-/g, ' '), d.reason)) as d, i (d.slug + i)}
     <div class="line passed">
-      <span>{dismissalTitle(d)}</span>
-      <span class="small muted">{shortDate(d.date)}{#if d.reason && d.reason !== '—'}{' '}· {d.reason}{/if}</span>
+      <div class="name">
+        <span>{d.title}</span>
+        {#if d.author}<span class="small muted">{d.author}</span>{/if}
+      </div>
+      <span class="small muted when">{shortDate(d.date)}{#if d.reason && d.reason !== '—'}{' '}· {d.reason}{/if}</span>
     </div>
   {:else}
     <p class="empty">{q ? 'No passed book matches.' : 'Nothing passed yet.'}</p>
@@ -136,30 +128,41 @@
 {/if}
 
 <style>
+  /* Four fixed tabs that share the width, so none is cut off on a phone. */
   .tabs {
-    display: flex;
-    gap: 0.35rem;
-    overflow-x: auto;
-    margin: 0 -1rem 0.6rem;
-    padding: 0 1rem 0.2rem;
-    scrollbar-width: none;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    margin: 0 -1rem 0.75rem;
+    padding: 0 0.5rem;
+    border-bottom: 1px solid var(--line);
   }
   .tabs a {
-    flex: none;
-    padding: 0.4rem 0.85rem;
-    border-radius: 999px;
-    border: 1px solid var(--line);
-    color: var(--ink);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 0.3em;
+    min-height: 48px;
+    margin-bottom: -1px;
+    padding: 0.25rem 0.15rem;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
     text-decoration: none;
-    font-size: 0.92rem;
+    text-align: center;
+    font-size: 0.9rem;
+    line-height: 1.2;
+  }
+  .tabs a:active {
+    background: var(--press);
   }
   .tabs a[aria-current='page'] {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--paper);
+    color: var(--ink);
+    font-weight: 650;
+    border-bottom-color: var(--accent);
   }
   .count {
-    opacity: 0.6;
+    color: var(--muted);
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
   .search {
@@ -186,7 +189,15 @@
   .passed {
     display: flex;
     justify-content: space-between;
+    align-items: baseline;
     gap: 1rem;
+  }
+  .name {
+    display: grid;
+    min-width: 0;
+  }
+  .when {
+    flex: none;
   }
   .group {
     margin-top: 1rem;

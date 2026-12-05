@@ -1,5 +1,6 @@
 <script lang="ts">
   import BookRow from '../components/BookRow.svelte';
+  import ReadyPick from '../components/ReadyPick.svelte';
   import WaitingNotes from '../components/WaitingNotes.svelte';
   import { daysSince, plural, refOf, shortDate } from '../lib/format';
   import { href } from '../lib/router.svelte';
@@ -34,7 +35,10 @@
       {/if}
     </BookRow>
   {:else}
-    <p class="empty">Nothing on the desk. Start something from your list or the shelf.</p>
+    <p class="empty">
+      Nothing on the desk. Start something from <a href={href({ name: 'shelf', tab: 'to-read' })}>your list</a> or from
+      <a href={href({ name: 'shelf', tab: 'on-hand' })}>what's on hand</a>.
+    </p>
   {/each}
 </section>
 
@@ -58,15 +62,10 @@
   <section>
     <div class="section">
       <h2>Ready now</h2>
-      <a class="small" href={href({ name: 'shelf', tab: 'on-hand' })}>On hand</a>
+      <a class="small more" href={href({ name: 'shelf', tab: 'on-hand' })}>All on hand</a>
     </div>
     <p class="small muted">The curator's picks from the books on hand.</p>
-    {#each ready as item, i (item.slug + i)}
-      <div class="ready">
-        <strong>{item.title}</strong>{#if item.author}<span class="muted">{' '}· {item.author}</span>{/if}
-        {#if item.note}<div class="small muted">{item.note}</div>{/if}
-      </div>
-    {/each}
+    {#each ready as item, i (item.slug + i)}<ReadyPick {item} primary={false} />{/each}
   </section>
 {/if}
 
@@ -79,8 +78,9 @@
     color: inherit;
     border-left: 4px solid var(--accent);
   }
-  .ready {
-    padding: 0.55rem 0;
-    border-bottom: 1px solid var(--line);
+  /* A 48px tap area for a small text link, without moving the heading. */
+  .more {
+    padding: 0.85rem 0;
+    margin: -0.85rem 0;
   }
 </style>
