@@ -10,7 +10,12 @@ check passed again with the new one. The first real barcode scan did not work
 
 ## Waiting
 
-Nothing. When the vault token nears its expiry date, renew it: regenerate it on
+Pull request #11, fixes from a UI review of every screen: test it on the phone
+and merge. On the phone, scan a book (see Next), use Back on a book page opened
+from the Desk and from the Read tab, and check the shelf tabs and the Passed
+names.
+
+When the vault token nears its expiry date, renew it: regenerate it on
 GitHub (Settings → Developer settings → Fine-grained tokens), paste the new one
 into the app at Settings → Change vault or token, and run the check.
 
