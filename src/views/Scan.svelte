@@ -5,7 +5,7 @@
   import { ratingText, refOf, shortDate } from '../lib/format';
   import { toIsbn13 } from '../lib/isbn';
   import { byIsbn, search, type Found } from '../lib/openlibrary';
-  import { canScan, startScanner } from '../lib/scanner';
+  import { canScan, startScanner, type ScanProgress } from '../lib/scanner';
   import { app, message } from '../lib/state.svelte';
   import type { BookRef } from '../lib/types';
   import type { Standing } from '../lib/vault';
@@ -14,6 +14,23 @@
   let scanning = $state(false);
   let video = $state<HTMLVideoElement>();
   let stopCamera: (() => void) | null = null;
+  let progress = $state.raw<ScanProgress | null>(null);
+  let slow = $state(false);
+  let slowTimer = 0;
+
+  /** Frames in a row the reader may fail on (about three seconds) before it's called broken. */
+  const FAILING = 15;
+  /** How long to look before suggesting how to help it, or typing instead. */
+  const SLOW_MS = 12_000;
+
+  /** What the camera is doing, in words, while it looks. */
+  const looking = $derived.by((): { text: string; problem: boolean } => {
+    if (progress && progress.failures >= FAILING)
+      return { text: `The barcode reader isn't working on this phone, so type the ISBN below instead. It says: ${progress.error}`, problem: true };
+    if (progress?.other) return { text: "That barcode isn't a book's ISBN. On a book it's the one starting 978 or 979.", problem: false };
+    if (slow) return { text: "Nothing read yet. Hold the book steady in good light, a hand's width away, or type the ISBN below.", problem: false };
+    return { text: 'Looking for a barcode…', problem: false };
+  });
 
   let typed = $state('');
   let busy = $state(false);
@@ -24,20 +41,30 @@
   onMount(async () => {
     supported = await canScan();
   });
-  onDestroy(() => stopCamera?.());
+  onDestroy(() => {
+    stopCamera?.();
+    clearTimeout(slowTimer);
+  });
 
   async function scan() {
     reset();
     scanning = true;
+    progress = null;
+    slow = false;
     await tick();
     try {
-      stopCamera = await startScanner(video!, (isbn) => {
-        scanning = false;
-        stopCamera = null;
-        void lookUp(isbn);
-      });
+      stopCamera = await startScanner(
+        video!,
+        (isbn) => {
+          navigator.vibrate?.(40);
+          endScan();
+          void lookUp(isbn);
+        },
+        (p) => (progress = p),
+      );
+      slowTimer = window.setTimeout(() => (slow = true), SLOW_MS);
     } catch (error) {
-      scanning = false;
+      endScan();
       problem =
         error instanceof DOMException && error.name === 'NotAllowedError'
           ? 'The camera is blocked for this app. Allow it in the site settings, or type the ISBN.'
@@ -45,10 +72,17 @@
     }
   }
 
+  function endScan() {
+    clearTimeout(slowTimer);
+    scanning = false;
+    stopCamera = null;
+    progress = null;
+    slow = false;
+  }
+
   function stop() {
     stopCamera?.();
-    stopCamera = null;
-    scanning = false;
+    endScan();
   }
 
   function reset() {
@@ -131,10 +165,13 @@
   <div class="camera" class:on={scanning}>
     <video bind:this={video} muted playsinline aria-label="Camera view"></video>
     {#if scanning}
-      <div class="frame" aria-hidden="true"></div>
+      <div class="frame" aria-hidden="true"><span class="sweep"></span></div>
       <p class="hint">Hold the barcode on the back cover inside the frame</p>
     {/if}
   </div>
+  {#if scanning}
+    <p class="looking small" class:notice={looking.problem} aria-live="polite" data-testid="scan-status">{looking.text}</p>
+  {/if}
   <div class="actions">
     {#if scanning}
       <button class="btn" onclick={stop}>Stop camera</button>
@@ -241,6 +278,37 @@
     border: 2px solid rgb(255 255 255 / 0.85);
     border-radius: 8px;
     box-shadow: 0 0 0 999px rgb(0 0 0 / 0.25);
+  }
+  /* A line sweeping the frame while the reader looks; it stands still with reduced motion. */
+  .sweep {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 50%;
+    height: 2px;
+    border-radius: 1px;
+    background: rgb(255 90 70 / 0.9);
+    animation: sweep 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes sweep {
+    from {
+      transform: translateY(-28px);
+    }
+    to {
+      transform: translateY(28px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sweep {
+      animation: none;
+    }
+  }
+  .looking {
+    margin: 0.5rem 0 0;
+    color: var(--muted);
+  }
+  .looking.notice {
+    color: var(--warn);
   }
   .hint {
     position: absolute;

@@ -23,5 +23,12 @@ appeared. The scanner gives no feedback when it finds nothing. It keeps looking
 and ignores errors on individual frames, so a detector that fails on every frame
 would look the same. (A successful scan looks the book up and shows its card; it
 doesn't fill the ISBN field.) The device check only confirms that the browser
-supports barcode reading, and the browser test uses a scripted reader, so
-neither would catch this.
+supports barcode reading, so it wouldn't catch this.
+
+The scan screen now says what the reader is doing: "Looking for a barcode…"
+while it reads frames, a hint after 12 seconds with nothing read, a note when
+it reads a barcode that isn't an ISBN, and, when the reader fails on every
+frame for about three seconds, a message with the reader's own error. The
+browser test covers that last case with a scripted reader that always fails.
+The next scan on the S24 should show which of these it is; if it's the error,
+note its wording here.
