@@ -74,6 +74,12 @@ describe('finding a book', () => {
     expect(index.resolve('pale-fire-vladimir-nabokov')?.kind).toBe('on-hand');
     expect(index.resolve('no-such-book')).toBeUndefined();
   });
+
+  it('names a passed book from wherever else the vault lists it', () => {
+    expect(index.named('moby-dick-herman-melville')).toEqual({ title: 'Moby-Dick', author: 'Herman Melville' });
+    expect(index.named('north-and-south-elizabeth-gaskell')).toEqual({ title: 'North and South', author: 'Elizabeth Gaskell' });
+    expect(index.named('ulysses-james-joyce')).toBeUndefined();
+  });
 });
 
 describe('matching notes to books', () => {

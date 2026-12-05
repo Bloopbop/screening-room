@@ -130,6 +130,16 @@ export class VaultIndex {
     return this.vault.books.find((b) => b.slug === slug);
   }
 
+  /** The title and author the vault gives a slug elsewhere (a page, the feed, the catalog), for a passed book. */
+  named(slug: string): { title: string; author: string } | undefined {
+    for (const s of this.bySlug.get(compact(slug)) ?? []) {
+      if ('book' in s) return { title: s.book.title, author: s.book.author };
+      if (s.kind === 'feed') return { title: s.entry.title, author: s.entry.author };
+      if (s.kind === 'on-hand') return { title: s.row.title, author: s.row.author };
+    }
+    return undefined;
+  }
+
   /** A "Ready now" slug resolved to a page or a catalog row. */
   resolve(slug: string): Standing | undefined {
     return this.bySlug.get(compact(slug))?.find((s) => s.kind !== 'dismissed' && s.kind !== 'feed');

@@ -5,11 +5,15 @@
   import { findCover } from '../lib/openlibrary';
   import { app } from '../lib/state.svelte';
   import type { FeedEntry } from '../lib/types';
-  import { settled, STANDING_LABELS } from '../lib/views';
+  import { freshFeed, settled, STANDING_LABELS } from '../lib/views';
 
   const entries = $derived(app.vault?.feed ?? []);
-  const pending = $derived(entries.filter((e) => e.status !== 'hold'));
-  const held = $derived(entries.filter((e) => e.status === 'hold'));
+  // Candidates stay where they are while a note about them waits, so a card doesn't jump from under
+  // a finger; once the curator files it, the book is settled and moves down to "Already screened".
+  const toScreen = $derived(entries.filter((e) => e.status !== 'hold' && !settled(e)));
+  const held = $derived(entries.filter((e) => e.status === 'hold' && !settled(e)));
+  const screened = $derived(entries.filter((e) => settled(e)));
+  const fresh = $derived(freshFeed().length);
 
   // Covers for candidates, looked up one at a time and cached on the phone.
   let covers = $state<Record<string, string>>({});
@@ -49,32 +53,36 @@
 {#snippet candidate(entry: FeedEntry)}
   {@const notes = app.waitingFor(ref(entry))}
   {@const standing = settled(entry)}
-  <article class="candidate" data-testid="candidate">
+  {@const done = !!standing && !notes.length}
+  <article class="candidate" class:done data-testid="candidate">
     <div class="top">
-      <Cover url={coverFor(entry)} title={entry.title} size="m" />
+      <Cover url={coverFor(entry)} title={entry.title} size={done ? 's' : 'm'} />
       <div class="text">
         <h3>{entry.title}</h3>
         <div class="muted">{entry.author}{#if entry.year}{' '}· {entry.year}{/if}</div>
-        {#if entry.source}<div class="small muted source">{entry.source}</div>{/if}
+        {#if entry.source && !done}<div class="small muted source">{entry.source}</div>{/if}
+        {#if done && standing}
+          <p class="small standing" class:out={standing.kind === 'dismissed'}>
+            {STANDING_LABELS[standing.kind]}{#if standing.kind === 'dismissed' && standing.dismissal.date}{' '}on {shortDate(standing.dismissal.date)}{/if}
+          </p>
+        {/if}
       </div>
     </div>
-    {#if entry.pitch}<p class="pitch">{entry.pitch}</p>{/if}
-    {#each entry.extra as line, i (i)}<p class="small muted">{line}</p>{/each}
-    {#if entry.tags.length}
-      <div class="tags">{#each entry.tags as tag, i (tag + i)}<span class="tag">{tag}</span>{/each}</div>
-    {/if}
-    {#if notes.length}
-      <WaitingNotes {notes} />
-    {:else if standing}
-      <p class="small standing">
-        {STANDING_LABELS[standing.kind]}{#if standing.kind === 'dismissed' && standing.dismissal.date}{' '}on {shortDate(standing.dismissal.date)}{/if}
-      </p>
-    {:else}
-      <div class="actions">
-        <button class="btn primary" onclick={() => app.act('watch', ref(entry))}>Read</button>
-        {#if entry.status !== 'hold'}<button class="btn" onclick={() => app.act('hold', ref(entry))}>Hold</button>{/if}
-        <button class="btn quiet" onclick={() => (app.ask = { action: 'pass', ref: ref(entry) })}>Pass</button>
-      </div>
+    {#if !done}
+      {#if entry.pitch}<p class="pitch">{entry.pitch}</p>{/if}
+      {#each entry.extra as line, i (i)}<p class="small muted">{line}</p>{/each}
+      {#if entry.tags.length}
+        <div class="tags">{#each entry.tags as tag, i (tag + i)}<span class="tag">{tag}</span>{/each}</div>
+      {/if}
+      {#if notes.length}
+        <WaitingNotes {notes} />
+      {:else}
+        <div class="actions">
+          <button class="btn primary" onclick={() => app.act('watch', ref(entry))}>Read</button>
+          {#if entry.status !== 'hold'}<button class="btn" onclick={() => app.act('hold', ref(entry))}>Hold</button>{/if}
+          <button class="btn quiet" onclick={() => (app.ask = { action: 'pass', ref: ref(entry) })}>Pass</button>
+        </div>
+      {/if}
     {/if}
   </article>
 {/snippet}
@@ -83,11 +91,19 @@
 {#if !entries.length}
   <p class="empty">The feed is empty. Ask the curator to scout.</p>
 {:else}
-  <p class="small muted">Read adds a book to your list, Hold keeps it for the next screening, Pass drops it for good.</p>
-  {#each pending as entry, i (entry.slug + i)}{@render candidate(entry)}{/each}
+  {#if fresh}
+    <p class="small muted">Read adds a book to your list, Hold keeps it for the next screening, Pass drops it for good.</p>
+  {:else}
+    <p class="empty" data-testid="all-screened">Nothing new to screen. Ask the curator to scout again.</p>
+  {/if}
+  {#each toScreen as entry, i (entry.slug + i)}{@render candidate(entry)}{/each}
   {#if held.length}
     <div class="section"><h2>Held</h2></div>
     {#each held as entry, i (entry.slug + i)}{@render candidate(entry)}{/each}
+  {/if}
+  {#if screened.length}
+    <div class="section"><h2>Already screened</h2></div>
+    {#each screened as entry, i (entry.slug + i)}{@render candidate(entry)}{/each}
   {/if}
 {/if}
 
@@ -111,9 +127,19 @@
     font-size: 1.02rem;
     margin-top: 0.7rem;
   }
+  .done {
+    padding: 0.7rem 0;
+  }
+  .done h3 {
+    font-size: 1rem;
+  }
   .standing {
-    margin-top: 0.6rem;
+    margin-top: 0.3rem;
     color: var(--ok);
     font-weight: 600;
+  }
+  /* Passed is a decision, not a success: plain words, no green. */
+  .standing.out {
+    color: var(--muted);
   }
 </style>

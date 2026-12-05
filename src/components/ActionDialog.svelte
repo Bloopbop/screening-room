@@ -62,6 +62,8 @@
     if ((action === 'finish' || action === 'read') && rating != null) extra.rating = rating;
     if (action === 'abandon') extra.outcome = outcome;
     if (action === 'note' && progress.trim()) extra.progress = progress.trim();
+    // Close the dialog itself first, so focus goes back to the button that opened it.
+    dialog?.close();
     app.ask = null;
     await app.act(request.action, request.ref, extra);
   }

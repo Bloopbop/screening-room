@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import ActionDialog from './components/ActionDialog.svelte';
   import { ago } from './lib/format';
-  import { href, router } from './lib/router.svelte';
+  import { href, router, type Section } from './lib/router.svelte';
   import { app } from './lib/state.svelte';
   import { freshFeed } from './lib/views';
   import BookView from './views/BookView.svelte';
@@ -18,7 +18,23 @@
 
   const route = $derived(router.route);
   const fresh = $derived(freshFeed().length);
-  const section = $derived(route.name === 'book' ? 'shelf' : route.name);
+  // A book page keeps the bar on the section it was opened from; opened from a link, on its own shelf.
+  const section = $derived.by((): Section => {
+    if (route.name !== 'book') return route.name;
+    if (router.from) return router.from;
+    return app.index?.book(route.slug)?.shelf === 'reading' ? 'desk' : 'shelf';
+  });
+
+  // After a page change, take screen readers to the new page's heading.
+  $effect(() => {
+    if (!router.changes) return;
+    void tick().then(() => {
+      const heading = document.querySelector<HTMLElement>('main h2');
+      if (!heading || document.querySelector('dialog[open]')) return;
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    });
+  });
 
   // Re-render "synced 3 min ago" now and then.
   let now = $state(Date.now());
@@ -122,12 +138,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    padding: calc(0.6rem + env(safe-area-inset-top)) 1rem 0.6rem;
+    padding: calc(0.25rem + env(safe-area-inset-top)) 1rem 0.25rem;
     background: color-mix(in srgb, var(--paper) 92%, transparent);
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--line);
   }
   .brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
     font-family: var(--serif);
     font-variant: small-caps;
     letter-spacing: 0.04em;
@@ -140,11 +159,15 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    min-height: 48px;
     border: none;
     background: none;
     color: var(--muted);
     font-size: 0.8rem;
-    padding: 0.3rem 0;
+    padding: 0 0 0 0.75rem;
+  }
+  .sync:active:not(:disabled) {
+    color: var(--ink);
   }
   .sync svg {
     width: 16px;
@@ -196,8 +219,11 @@
     gap: 0.15rem;
     color: var(--muted);
     text-decoration: none;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 600;
+  }
+  .bar a:active {
+    background: var(--press);
   }
   .bar a[aria-current='page'] {
     color: var(--accent);
